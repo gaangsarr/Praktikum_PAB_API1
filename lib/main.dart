@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import 'models/post_model.dart';
 import 'services/api_service.dart';
 
@@ -35,7 +36,6 @@ class _HomePageState extends State<HomePage> {
   final TextEditingController titleController = TextEditingController();
   final TextEditingController bodyController = TextEditingController();
 
-  // 1. State untuk menyimpan data dari API, status loading, dan pesan error
   List<Post> posts = [];
   bool isLoading = true;
   String? errorMessage;
@@ -43,7 +43,6 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
-    // Otomatis ambil data (GET) saat halaman pertama kali dibuka
     ambilData();
   }
 
@@ -54,7 +53,6 @@ class _HomePageState extends State<HomePage> {
     super.dispose();
   }
 
-  // 2. Fungsi GET: Meminta daftar data lewat ApiService
   Future<void> ambilData() async {
     setState(() {
       isLoading = true;
@@ -75,31 +73,29 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  // 3. Fungsi POST: Mengirim data baru ke server lalu menampilkannya di list
   Future<void> kirimData(String title, String body) async {
     try {
       final postBaru = await apiService.createPost(title, body);
 
       if (!mounted) return;
       setState(() {
-        // Masukkan data baru di posisi paling atas agar langsung terlihat
         posts.insert(0, postBaru);
       });
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Berhasil kirim data! (Status 201, ID: ${postBaru.id})'),
+          content: Text(
+            'Berhasil kirim data! (Status 201, ID: ${postBaru.id})',
+          ),
         ),
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal mengirim data: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Gagal mengirim data: $e')));
     }
   }
 
-  // 4. Dialog form sederhana untuk input data baru (POST)
   void tampilkanDialogTambah() {
     titleController.clear();
     bodyController.clear();
@@ -152,7 +148,6 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // 5. Tampilan utama: Loading / Error / Daftar Postingan
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -170,46 +165,44 @@ class _HomePageState extends State<HomePage> {
       body: isLoading
           ? const Center(child: CircularProgressIndicator())
           : errorMessage != null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(errorMessage!, textAlign: TextAlign.center),
-                        const SizedBox(height: 12),
-                        ElevatedButton(
-                          onPressed: ambilData,
-                          child: const Text('Coba Lagi'),
-                        ),
-                      ],
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(errorMessage!, textAlign: TextAlign.center),
+                    const SizedBox(height: 12),
+                    ElevatedButton(
+                      onPressed: ambilData,
+                      child: const Text('Coba Lagi'),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.all(12),
+              itemCount: posts.length,
+              itemBuilder: (context, index) {
+                final post = posts[index];
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  child: ListTile(
+                    leading: CircleAvatar(child: Text('${post.id ?? '-'}')),
+                    title: Text(
+                      post.title,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    subtitle: Text(
+                      post.body,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.all(12),
-                  itemCount: posts.length,
-                  itemBuilder: (context, index) {
-                    final post = posts[index];
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      child: ListTile(
-                        leading: CircleAvatar(
-                          child: Text('${post.id ?? '-'}'),
-                        ),
-                        title: Text(
-                          post.title,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        subtitle: Text(
-                          post.body,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    );
-                  },
-                ),
+                );
+              },
+            ),
       floatingActionButton: FloatingActionButton(
         onPressed: tampilkanDialogTambah,
         tooltip: 'Tambah Data (POST)',
