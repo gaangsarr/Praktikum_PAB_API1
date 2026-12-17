@@ -53,6 +53,11 @@ class _HomePageState extends State<HomePage> {
     super.dispose();
   }
 
+  void tampilkanPesan(String pesan) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(pesan)));
+  }
+
+  // 1. GET: Mengambil daftar data dari server
   Future<void> ambilData() async {
     setState(() {
       isLoading = true;
@@ -61,11 +66,13 @@ class _HomePageState extends State<HomePage> {
 
     try {
       final hasil = await apiService.getPosts();
+      if (!mounted) return;
       setState(() {
         posts = hasil;
         isLoading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         errorMessage = e.toString();
         isLoading = false;
@@ -73,38 +80,58 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  // 2. POST: Mengirim data baru ke server
   Future<void> kirimData(String title, String body) async {
     try {
       final postBaru = await apiService.createPost(title, body);
-
       if (!mounted) return;
-      setState(() {
-        posts.insert(0, postBaru);
-      });
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Berhasil kirim data! (Status 201, ID: ${postBaru.id})',
-          ),
-        ),
-      );
+      setState(() => posts.insert(0, postBaru));
+      tampilkanPesan('POST berhasil! (Status 201, ID: ${postBaru.id})');
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Gagal mengirim data: $e')));
+      tampilkanPesan('Gagal mengirim data: $e');
     }
   }
 
-  void tampilkanDialogTambah() {
-    titleController.clear();
-    bodyController.clear();
+  // 3. PUT: Mengubah data yang sudah ada berdasarkan id
+  Future<void> ubahData(int index, Post postLama, String title, String body) async {
+    try {
+      final postUpdate = await apiService.updatePost(postLama.id!, title, body);
+      if (!mounted) return;
+      setState(() => posts[index] = postUpdate);
+      tampilkanPesan('PUT berhasil! Data #${postLama.id} diperbarui (Status 200)');
+    } catch (e) {
+      if (!mounted) return;
+      tampilkanPesan('Gagal mengubah data: $e');
+    }
+  }
+
+  // 4. DELETE: Menghapus data berdasarkan id
+  Future<void> hapusData(int index, Post post) async {
+    try {
+      await apiService.deletePost(post.id!);
+      if (!mounted) return;
+      setState(() => posts.removeAt(index));
+      tampilkanPesan('DELETE berhasil! Data #${post.id} dihapus (Status 200)');
+    } catch (e) {
+      if (!mounted) return;
+      tampilkanPesan('Gagal menghapus data: $e');
+    }
+  }
+
+  // Dialog bersama untuk Tambah (POST) dan Edit (PUT)
+  void tampilkanDialogForm({int? index, Post? postLama}) {
+    final isEdit = postLama != null;
+    titleController.text = isEdit ? postLama.title : '';
+    bodyController.text = isEdit ? postLama.body : '';
 
     showDialog(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          title: const Text('Tambah Postingan (POST)'),
+          title: Text(
+            isEdit ? 'Edit Postingan (PUT #${postLama.id})' : 'Tambah Postingan (POST)',
+          ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -138,9 +165,13 @@ class _HomePageState extends State<HomePage> {
                 if (title.isEmpty || body.isEmpty) return;
 
                 Navigator.pop(dialogContext);
-                kirimData(title, body);
+                if (isEdit) {
+                  ubahData(index!, postLama, title, body);
+                } else {
+                  kirimData(title, body);
+                }
               },
-              child: const Text('Kirim'),
+              child: Text(isEdit ? 'Simpan' : 'Kirim'),
             ),
           ],
         );
@@ -152,7 +183,7 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Belajar API (GET & POST)'),
+        title: const Text('Belajar API (CRUD Lengkap)'),
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
         actions: [
           IconButton(
@@ -165,46 +196,66 @@ class _HomePageState extends State<HomePage> {
       body: isLoading
           ? const Center(child: CircularProgressIndicator())
           : errorMessage != null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(errorMessage!, textAlign: TextAlign.center),
-                    const SizedBox(height: 12),
-                    ElevatedButton(
-                      onPressed: ambilData,
-                      child: const Text('Coba Lagi'),
-                    ),
-                  ],
-                ),
-              ),
-            )
-          : ListView.builder(
-              padding: const EdgeInsets.all(12),
-              itemCount: posts.length,
-              itemBuilder: (context, index) {
-                final post = posts[index];
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  child: ListTile(
-                    leading: CircleAvatar(child: Text('${post.id ?? '-'}')),
-                    title: Text(
-                      post.title,
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    subtitle: Text(
-                      post.body,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(errorMessage!, textAlign: TextAlign.center),
+                        const SizedBox(height: 12),
+                        ElevatedButton(
+                          onPressed: ambilData,
+                          child: const Text('Coba Lagi'),
+                        ),
+                      ],
                     ),
                   ),
-                );
-              },
-            ),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.all(12),
+                  itemCount: posts.length,
+                  itemBuilder: (context, index) {
+                    final post = posts[index];
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      child: ListTile(
+                        leading: CircleAvatar(child: Text('${post.id ?? '-'}')),
+                        title: Text(
+                          post.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        subtitle: Text(
+                          post.body,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              icon: const Icon(Icons.edit, color: Colors.blue),
+                              tooltip: 'Edit (PUT)',
+                              onPressed: () => tampilkanDialogForm(
+                                index: index,
+                                postLama: post,
+                              ),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.delete, color: Colors.red),
+                              tooltip: 'Hapus (DELETE)',
+                              onPressed: () => hapusData(index, post),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
       floatingActionButton: FloatingActionButton(
-        onPressed: tampilkanDialogTambah,
+        onPressed: () => tampilkanDialogForm(),
         tooltip: 'Tambah Data (POST)',
         child: const Icon(Icons.add),
       ),

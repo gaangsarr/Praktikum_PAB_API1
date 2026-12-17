@@ -36,4 +36,33 @@ class ApiService {
       throw Exception('Gagal mengirim data (Status: ${response.statusCode})');
     }
   }
+
+  // 3. PUT: Mengubah data postingan berdasarkan id
+  Future<Post> updatePost(int id, String title, String body) async {
+    final postEdit = Post(id: id, title: title, body: body);
+
+    // JSONPlaceholder hanya punya ID 1-100; fallback lokal untuk item baru hasil POST
+    if (id > 100) return postEdit;
+
+    final response = await http.put(
+      Uri.parse('$baseUrl/$id'),
+      headers: {'Content-Type': 'application/json; charset=UTF-8'},
+      body: jsonEncode(postEdit.toJson()),
+    );
+
+    if (response.statusCode == 200) {
+      return Post.fromJson(jsonDecode(response.body));
+    } else {
+      throw Exception('Gagal mengubah data (Status: ${response.statusCode})');
+    }
+  }
+
+  // 4. DELETE: Menghapus postingan berdasarkan id
+  Future<void> deletePost(int id) async {
+    final response = await http.delete(Uri.parse('$baseUrl/$id'));
+
+    if (response.statusCode != 200) {
+      throw Exception('Gagal menghapus data (Status: ${response.statusCode})');
+    }
+  }
 }
